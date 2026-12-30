@@ -3,11 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9f1d8">
-  <meta name="description" content="A cozy little defense game about ants, cannons, and a very tempting cake.">
-  <title>Picnic Defense</title>
+  <meta name="description" content="Place frogs on lily pads and keep the lantern alight through ten nights of moths.">
+  <title>Lantern Grove</title>
   <script>
-    const savedTheme = localStorage.getItem('picnic-defense-theme');
+    const savedTheme = localStorage.getItem('lantern-grove-theme');
     if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
   </script>
   <link rel="stylesheet" href="style.css">
@@ -16,48 +15,47 @@
 <body>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="./" aria-label="Picnic Defense home"><span class="brand-icon">✿</span><span>PICNIC <strong>DEFENSE</strong><small>A LITTLE LAWN DEFENSE GAME</small></span></a>
-      <div class="header-actions"><div class="top-note"><span class="sun">☀</span> A lovely day for a picnic <span class="dot">•</span> <b>until the ants showed up.</b></div><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+      <a class="brand" href="./" aria-label="Lantern Grove home"><span class="brand-icon">☾</span><span>LANTERN <strong>GROVE</strong><small>A MOONLIT POND DEFENSE GAME</small></span></a>
+      <div class="header-actions"><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     </header>
 
     <section class="intro">
-      <div><p class="eyebrow"><span>✦</span> THE PICNIC IS UNDER ATTACK</p><h1>Save the last slice<span>!</span></h1><p>Build your defenses. Stop the ants. Protect the cake.</p></div>
+      <div><h1>Keep the light<span>.</span></h1><p>Ten nights. Twelve flames. A pond full of helpful frogs.</p></div>
       <button id="help-button" class="help-button" type="button" aria-expanded="false" aria-controls="help">? <span>How to play</span></button>
     </section>
     <section id="help" class="help" hidden>
-      <strong>It's your picnic. Keep it that way.</strong>
-      <p>Place cannons on the grass; they'll fire automatically. Select a cannon to upgrade or sell it, or click an ant to focus your fire. Ants can pick up dropped cake. The picnic ends when all eight slices reach the anthill.</p>
-      <p><kbd>0</kbd> Build &nbsp; <kbd>1</kbd>–<kbd>3</kbd> Upgrade &nbsp; <kbd>Space</kbd> Pause &nbsp; <kbd>Esc</kbd> Cancel</p>
+      <p>Choose a frog, then click an empty lily pad. Moths fly in from the shore to steal flames. Shoo a thief and its spark drifts back to the lantern. Survive ten nights to reach dawn.</p>
+      <p><kbd>1</kbd>–<kbd>3</kbd> Choose frog &nbsp; <kbd>N</kbd> Next night &nbsp; <kbd>Space</kbd> Pause &nbsp; <kbd>Esc</kbd> Deselect</p>
     </section>
 
     <div class="game-layout">
       <section class="board-card" aria-label="Game field">
-        <div class="board-top"><span><span class="live-dot"></span> THE PICNIC FIELD</span><span>DEFEND YOUR DESSERT <span class="tiny-flower">✿</span></span></div>
         <div class="canvas-wrap">
-          <canvas id="game" width="960" height="600" aria-label="Picnic field. Use the controls below to place cannons and defend the cake.">Your browser does not support canvas.</canvas>
-          <div id="overlay" class="overlay" hidden><div class="overlay-card"><span class="overlay-icon">✿</span><p class="eyebrow" id="overlay-kicker">THE PICNIC IS OVER</p><h2 id="overlay-title">Oh, crumbs!</h2><p id="overlay-text"></p><button id="restart" class="primary" type="button">Play again <span>↗</span></button></div></div>
+          <canvas id="game" width="960" height="600" aria-label="Moonlit pond with a lantern and twelve lily pads.">Your browser does not support canvas.</canvas>
+          <div id="overlay" class="overlay" hidden><div class="overlay-card"><h2 id="overlay-title"></h2><p id="overlay-text"></p><button id="restart" class="primary" type="button">Play again</button></div></div>
         </div>
-        <div class="board-bottom"><span><span class="mouse-icon">◉</span> <span id="hint">Choose a cannon, then click the grass to place it.</span></span><span>MADE FOR SUNNY DAYS <span class="tiny-flower">✿</span></span></div>
+        <div class="board-bottom"><span id="hint"></span></div>
       </section>
 
       <aside class="sidebar" aria-label="Game controls">
-        <div class="panel status-panel">
-          <div class="panel-heading"><span>YOUR PICNIC</span><span>✳</span></div>
-          <div class="stat-grid"><div><span class="stat-label">CAKE LEFT</span><strong id="cake">8 <small>/ 8</small></strong></div><div><span class="stat-label">COINS</span><strong><span class="coin">●</span> <span id="money">300</span></strong></div></div>
-          <div class="cake-meter" id="cake-meter" aria-hidden="true"></div>
-          <div class="score-row"><span>ANTS STOPPED <b id="kills">0</b></span><span>ANT LEVEL <b id="level">1</b></span></div>
+        <div class="panel">
+          <div class="stat-grid"><div><span class="stat-label">FLAMES</span><strong id="flames"></strong></div><div><span class="stat-label">DEW</span><strong id="dew"></strong></div></div>
+          <div class="meter" id="meter" aria-hidden="true"></div>
+          <div class="score-row"><span>MOTHS SHOOED <b id="shooed">0</b></span><span>NIGHT <b id="night"></b></span></div>
         </div>
-        <div class="panel build-panel">
-          <div class="panel-heading"><span>THE TOOLBOX</span><span>✳</span></div>
-          <p class="panel-copy">A good defense starts here.</p>
-          <button id="build" class="build-button" type="button"><span class="build-icon">✳</span><span><b>Build cannon</b><small>Click to place on the grass</small></span><span class="price">● 30</span></button>
-          <div id="selection" class="selection"><div class="empty-selection"><span>✣</span><p><b>Make yourself at home</b><br>Select a cannon to see its upgrades.</p></div></div>
+        <div class="panel">
+          <div class="panel-heading">THE FROG CHOIR</div>
+          <button class="build-button" type="button" data-kind="peeper"><span><b>Peeper</b><small>Quick tongue</small></span><span class="price">40 dew</span></button>
+          <button class="build-button" type="button" data-kind="bullfrog"><span><b>Bullfrog</b><small>Croak hits a cluster</small></span><span class="price">70 dew</span></button>
+          <button class="build-button" type="button" data-kind="toad"><span><b>Mud toad</b><small>Slows moths</small></span><span class="price">55 dew</span></button>
+          <div id="selection" class="selection"></div>
         </div>
-        <div class="panel controls-panel"><div class="panel-heading"><span>GAME CONTROLS</span><span>✳</span></div><div class="control-buttons"><button id="pause" type="button">Ⅱ &nbsp; Pause</button><button id="speed" type="button">▶▶ &nbsp; 1× speed</button></div></div>
-        <p class="sidebar-note">✿ &nbsp; GOOD LUCK, PICNIC DEFENDER!</p>
+        <div class="panel controls-panel">
+          <button id="start" class="primary" type="button"></button>
+          <div class="control-buttons"><button id="pause" type="button"></button><button id="speed" type="button"></button></div>
+        </div>
       </aside>
     </div>
-    <footer><span>Made with sunshine, cake & a little strategy.</span><span>AN ORIGINAL LITTLE GAME <b>✿</b></span></footer>
   </main>
   <script type="module" src="game.js"></script>
 </body>

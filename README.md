@@ -1,18 +1,20 @@
-# Picnic Defense
+# Lantern Grove
 
-An original, browser-based picnic defense game inspired by classic Flash-era ant defense games. Protect eight cake slices from an endless stream of ants by placing and upgrading cannons.
+A small browser game: place frogs on lily pads and keep a lantern alight through ten nights of moths.
 
 ## Play
 
-Choose **Build cannon**, then click an open patch of grass. Select a cannon to upgrade or sell it. Click an ant to prioritize it. Ants can pick up dropped slices, so defend those too!
+Choose a frog, click an empty lily pad, then begin the night. Moths steal flames and flee to the shore. Shoo a thief and its spark drifts back.
 
-- **0**: build a cannon
-- **1–3**: upgrade the selected cannon
+- **1–3**: choose a frog
+- **N**: begin the next night
 - **Space**: pause or resume
-- **Esc**: cancel placement or deselect
+- **Esc**: deselect
 
-The game runs locally with any static web server; for example, `npx serve .`. It has no runtime dependencies. Run the game-logic checks with `node --test`.
+The theme follows your system setting by default. The theme selector saves an explicit light or dark choice in your browser.
 
-The theme follows your system setting by default. Use the theme selector to choose light or dark explicitly; your choice is saved in your browser.
+## Develop
 
-The game is deployed to GitHub Pages by the workflow in `.github/workflows/pages.yml`.
+No runtime dependencies. Serve the folder with any static web server (for example `python -m http.server`) and run tests with `node --test`.
+
+Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`.
