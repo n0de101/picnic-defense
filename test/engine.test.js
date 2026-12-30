@@ -1,51 +1,67 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, LANTERN, PADS, FLAMES, NIGHTS } from '../engine.js';
+import { Game, HILL, CAKE } from '../engine.js';
 
-const moth = (props) => ({ health: 5, maxHealth: 5, speed: 40, carrying: false, slowed: 0, phase: 0, ...props });
-
-test('placing, levelling and releasing frogs keeps the dew balance', () => {
-  const game = new Game();
-  assert.equal(game.place(0, 'peeper'), true);
-  assert.equal(game.place(0, 'toad'), false);
-  const frog = game.frogAt(0);
-  assert.equal(game.upgrade(frog), true);
-  assert.equal(game.dew, 84);
-  assert.equal(game.release(frog), true);
-  assert.equal(game.dew, 129);
+test('placement, path upgrades, and selling preserve the economy', () => {
+  const game = new Game(() => 0.5);
+  assert.equal(game.build(HILL.x, HILL.y), false);
+  assert.equal(game.build(300, 300), true);
+  assert.equal(game.money, 270);
+  assert.equal(game.build(310, 300), false);
+  assert.equal(game.upgrade('heavy'), true);
+  assert.equal(game.upgrade('quick'), false);
+  assert.equal(game.money, 210);
+  assert.equal(game.sell(), true);
+  assert.equal(game.money, 273);
+  assert.equal(game.towers.length, 0);
 });
 
-test('a flame is lost only when a thief escapes', () => {
-  const game = new Game();
-  game.moths.push(moth({ ...LANTERN }));
+test('an ant drops its slice when defeated and another ant can recover it', () => {
+  const game = new Game(() => 0.5);
+  game.spawnTimer = 100;
+  game.spawn();
+  const ant = game.ants[0];
+  ant.x = 300; ant.y = 300; ant.health = 1;
+  ant.slice = game.slices[0]; ant.slice.state = 'carried';
+  game.build(320, 300);
   game.update(0.01);
-  assert.equal(game.moths[0].carrying, true);
-  assert.equal(game.flames, FLAMES);
-  Object.assign(game.moths[0], { x: 1, y: 300 });
-  game.update(0.05);
-  assert.equal(game.flames, FLAMES - 1);
-});
-
-test('a shooed thief drops a spark that returns to the lantern', () => {
-  const game = new Game();
-  game.place(0, 'peeper');
-  game.moths.push(moth({ x: PADS[0].x, y: PADS[0].y - 30, health: 1, carrying: true }));
+  assert.equal(game.slices[0].state, 'dropped');
+  assert.equal(game.kills, 1);
+  game.towers = [];
+  game.spawn();
+  const rescuer = game.ants[0];
+  rescuer.x = game.slices[0].x; rescuer.y = game.slices[0].y;
   game.update(0.01);
-  assert.equal(game.inLantern, FLAMES - 1);
-  for (let i = 0; i < 200; i++) game.update(0.05);
-  assert.equal(game.inLantern, FLAMES);
+  assert.equal(rescuer.slice, game.slices[0]);
+  assert.equal(game.slices[0].state, 'carried');
 });
 
-test('surviving the final night wins and losing every flame loses', () => {
-  const won = new Game();
-  won.night = NIGHTS;
-  won.sparks.push({ ...LANTERN });
-  won.update(0.01);
-  assert.equal(won.result, 'won');
+test('the game ends only after all slices reach the anthill', () => {
+  const game = new Game(() => 0.5);
+  game.spawnTimer = 100;
+  game.slices.slice(0, 7).forEach(slice => { slice.state = 'lost'; });
+  game.spawn();
+  const ant = game.ants[0];
+  ant.x = CAKE.x; ant.y = CAKE.y;
+  game.update(0.01);
+  assert.equal(game.over, false);
+  assert.equal(game.remaining, 1);
+  ant.x = HILL.x; ant.y = HILL.y;
+  game.update(0.01);
+  assert.equal(game.remaining, 0);
+  assert.equal(game.over, true);
+});
 
-  const lost = new Game();
-  lost.flames = 1;
-  lost.moths.push(moth({ x: 0, y: 300, carrying: true }));
-  lost.update(0.01);
-  assert.equal(lost.result, 'lost');
+test('targeted ants in range take priority over nearer ants', () => {
+  const game = new Game(() => 0.5);
+  game.spawnTimer = 100;
+  game.build(300, 300);
+  game.spawn(); game.spawn();
+  const [near, far] = game.ants;
+  Object.assign(near, { x: 320, y: 300 });
+  Object.assign(far, { x: 390, y: 300 });
+  game.target = far;
+  game.update(0.01);
+  assert.equal(near.health, near.maxHealth);
+  assert.ok(far.health < far.maxHealth);
 });

@@ -68,15 +68,7 @@ body { background: radial-gradient(circle at 8% 5%, var(--page-glow) 0, transpar
 .build-icon { background: var(--border); }
 .empty-selection, .score-row, .stat-grid > div + div { border-color: var(--border); }
 .score-row b { color: var(--muted); }
-.meter { display: flex; gap: 3px; margin: 15px 0; }
-.meter i { height: 6px; flex: 1; background: #eab452; border-radius: 3px; }
-.meter i.lost { background: var(--meter-empty); }
-.build-button { justify-content: space-between; margin-top: 8px; }
-.controls-panel .primary { width: 100%; }
-.primary:disabled { opacity: .55; cursor: default; }
-.pad { position: absolute; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: transparent; padding: 0; }
-.pad:hover { background: #ffffff1f; }
-.overlay { z-index: 1; }
+.cake-meter i.lost { background: var(--meter-empty); }
 canvas { filter: var(--field-filter); }
 
 @media (max-width: 550px) {
