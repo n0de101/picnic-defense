@@ -1,4 +1,4 @@
-import { Game, WIDTH, HEIGHT, HILL, CAKE, CANNON_COST, PATHS } from './engine.js';
+import { Game, WIDTH, HEIGHT, HILL, CAKE, CANNON_COST, PATHS, towerRange, upgradeOptions, muzzleDistance, doubleBarrels } from './engine.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -37,7 +37,7 @@ function reset() {
 
 function updateUI() {
   const tower = game.selected;
-  const snapshot = JSON.stringify([game.money, game.kills, game.level, game.remaining, placing, paused, speed, tower && [tower.x, tower.y, tower.path, tower.tier, tower.invested]]);
+  const snapshot = JSON.stringify([game.money, game.kills, game.level, game.remaining, placing, paused, speed, tower && [tower.x, tower.y, tower.path, tower.tier, tower.specialization, tower.invested]]);
   if (snapshot === uiSnapshot) return;
   uiSnapshot = snapshot;
   ui.cake.innerHTML = `${game.remaining} <small>/ 8</small>`;
@@ -54,13 +54,12 @@ function updateUI() {
     ui.selection.innerHTML = '<div class="empty-selection"><span>✣</span><p><b>Make yourself at home</b><br>Select a cannon to see its upgrades.</p></div>';
     return;
   }
-  const options = Object.entries(PATHS).filter(([path]) => !tower.path || tower.path === path);
-  ui.selection.innerHTML = `<p class="selected-title">${tower.path ? PATHS[tower.path].name : 'Garden'} cannon ${tower.tier ? `· ${tower.tier}` : ''}</p>
-    <p class="selected-meta">Range ${130 + tower.tier * 8} · Sell value ${Math.floor(tower.invested * 7 / 10)} coins</p>
-    ${options.map(([path, data]) => {
-      const cost = data.costs[tower.tier];
-      return tower.tier >= 3 ? '<p class="selected-meta">Fully upgraded. Nice work!</p>' : `<button class="upgrade" type="button" data-path="${path}" ${game.money < cost ? 'disabled' : ''}><span><b>${data.name} ${tower.tier + 1}</b><small>${data.description}</small></span><span class="price">● ${cost}</span></button>`;
-    }).join('')}
+  const options = upgradeOptions(tower);
+  const specialization = tower.path && PATHS[tower.path].specializations.find(option => option.id === tower.specialization);
+  ui.selection.innerHTML = `<p class="selected-title">${specialization ? specialization.name : `${tower.path ? PATHS[tower.path].name : 'Garden'} cannon`}${tower.tier ? ` · ${tower.tier}` : ''}</p>
+    <p class="selected-meta">Range ${towerRange(tower)} · Sell value ${Math.floor(tower.invested * 7 / 10)} coins</p>
+    ${specialization ? `<p class="selected-meta">${specialization.description}</p>` : ''}
+    ${options.length ? options.map((option, index) => `<button class="upgrade" type="button" data-path="${option.id}" ${game.money < option.cost ? 'disabled' : ''}><span><b>${index + 1}. ${option.name}</b><small>${option.description}</small></span><span class="price">● ${option.cost}</span></button>`).join('') : '<p class="selected-meta">Fully upgraded. Nice work!</p>'}
     <button class="sell" type="button">SELL CANNON ↗</button>`;
 }
 
@@ -147,39 +146,163 @@ function drawAnt(ant) {
   circle(1, 0, 5, '#765145'); circle(8, 0, 5.5, '#604137');
   ctx.restore();
   if (ant.slice) drawSlice(ant.x, ant.y - 15, 0.8);
+  if (ant.slow > 0) { ctx.strokeStyle = '#64c9eb'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ant.x, ant.y, 13, 0, Math.PI * 2); ctx.stroke(); }
+  if (ant.poison > 0) { circle(ant.x + 12, ant.y - 10, 4, '#a35bb3', '#fff', 1); }
   rounded(ant.x - 12, ant.y - 22, 24, 3, 2, '#576e4b88');
-  rounded(ant.x - 12, ant.y - 22, 24 * Math.max(0, ant.health / ant.maxHealth), 3, 2, '#f5e29b');
+  rounded(ant.x - 12, ant.y - 22, 24 * Math.max(0, ant.health / ant.maxHealth), 3, 2, ant.poison > 0 ? '#c979d7' : ant.slow > 0 ? '#8bdef5' : '#f5e29b');
   if (game.target === ant) { ctx.strokeStyle = '#e46e58'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ant.x, ant.y, 17, 0, Math.PI * 2); ctx.stroke(); }
 }
 
 function drawTower(tower, ghost = false, valid = true) {
+  const palettes = {
+    heavy: { base: '#b57855', rim: '#804e39', barrel: '#a86448', tip: '#704637' },
+    quick: { base: '#d4a84e', rim: '#967437', barrel: '#b58a3d', tip: '#765d32' },
+    double: { base: '#8a79a5', rim: '#625574', barrel: '#79648f', tip: '#534663' }
+  };
+  const palette = palettes[tower.path] || { base: '#8a9e77', rim: '#6f855e', barrel: '#667e5b', tip: '#465e43' };
   ctx.save(); ctx.translate(tower.x, tower.y); ctx.globalAlpha = ghost ? 0.65 : 1;
   circle(0, 3, 24, '#748f5d44');
   circle(0, 0, 21, ghost && !valid ? '#d98172' : '#d8ba85', '#997d5c', 3);
-  circle(0, 0, 15, '#8a9e77', '#6f855e', 2);
-  ctx.rotate(tower.angle || 0);
-  rounded(-3, -7, 30, 14, 5, '#667e5b');
-  rounded(18, -8, 9, 16, 3, '#465e43');
-  circle(0, 0, 10, '#7f9770', '#5e7557', 2);
-  if (tower.tier) { ctx.fillStyle = '#f3d587'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(tower.tier, 0, 4); }
+  circle(0, 0, 15, palette.base, palette.rim, 2);
+  ctx.save(); ctx.rotate(tower.angle || 0);
+  if (tower.path === 'heavy') {
+    rounded(-2, -9, 30, 18, 5, palette.barrel);
+    rounded(19, -10, 10, 20, 3, palette.tip);
+  } else if (tower.path === 'quick') {
+    rounded(-2, -5, 35, 10, 4, palette.barrel);
+    rounded(25, -6, 8, 12, 3, palette.tip);
+    for (const x of [9, 15, 21]) rounded(x, -3, 2, 6, 1, '#f4d98c');
+  } else if (tower.path === 'double') {
+    for (const barrel of doubleBarrels(tower)) {
+      ctx.save(); ctx.rotate(barrel.angle - tower.angle);
+      rounded(-2, -2.5, 30, 5, 2, palette.barrel);
+      rounded(23, -3.5, 5, 7, 2, palette.tip);
+      ctx.restore();
+    }
+  } else {
+    rounded(-3, -7, 30, 14, 5, palette.barrel);
+    rounded(18, -8, 9, 16, 3, palette.tip);
+  }
+  if (tower.tier >= 2) {
+    rounded(11, -2, 4, 4, 1, '#fff0bd');
+  }
+  if (tower.specialization === 'splash') {
+    circle(muzzleDistance(tower) - 7, 0, 7, '#ecae68', '#fff0bd', 2);
+    circle(muzzleDistance(tower) - 7, 0, 3, palette.tip);
+  } else if (tower.specialization === 'chill') {
+    const center = muzzleDistance(tower) - 6;
+    circle(center, 0, 6, '#93dceb', '#e3fbff', 2);
+    ctx.strokeStyle = '#e3fbff'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3;
+      ctx.beginPath(); ctx.moveTo(center - Math.cos(a) * 5, -Math.sin(a) * 5); ctx.lineTo(center + Math.cos(a) * 5, Math.sin(a) * 5); ctx.stroke();
+    }
+  } else if (tower.specialization === 'pierce') {
+    const tip = muzzleDistance(tower);
+    ctx.fillStyle = '#fff3a4'; ctx.beginPath(); ctx.moveTo(tip - 9, -7); ctx.lineTo(tip, 0); ctx.lineTo(tip - 9, 7); ctx.closePath(); ctx.fill();
+  } else if (tower.specialization === 'burst') {
+    ctx.fillStyle = '#fff0bd'; ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, r = i % 2 ? 3 : 7;
+      const x = muzzleDistance(tower) - 7 + Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+  } else if (tower.specialization === 'poison') {
+    circle(11, 0, 6, '#bb76c4', '#f4d2f3', 2);
+    circle(12, -2, 1.5, '#fff');
+  }
+  circle(0, 0, 9, palette.base, palette.rim, 2);
   ctx.restore();
+  if (tower.tier) {
+    circle(0, 13, 7, '#fff1c8', palette.rim, 1.5);
+    ctx.fillStyle = palette.rim; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tower.tier, 0, 13);
+  }
+  ctx.restore();
+}
+
+function drawShot(shot) {
+  const length = Math.hypot(shot.x2 - shot.x1, shot.y2 - shot.y1);
+  const angle = Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, shot.life / 0.1);
+  ctx.translate(shot.x1, shot.y1);
+  ctx.rotate(angle);
+  ctx.lineCap = 'round';
+
+  if (shot.kind === 'poison') {
+    ctx.strokeStyle = '#ad71b588'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const x = length * (i + 1) / 6;
+      circle(x, i % 2 ? 2 : -2, 2.5 + i % 2, '#c979d7', '#f7d8f6', 1);
+    }
+    if (shot.hit) {
+      circle(length, 0, 5, '#a35bb3', '#f7d8f6', 1.5);
+      circle(length - 4, -5, 2.5, '#c979d7');
+      circle(length + 4, 4, 2, '#c979d7');
+    }
+  } else if (shot.kind === 'chill') {
+    ctx.strokeStyle = '#9be5f1'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+    for (let i = 1; i <= 3; i++) {
+      const x = length * i / 4;
+      ctx.fillStyle = '#d6faff'; ctx.beginPath(); ctx.moveTo(x + 5, 0); ctx.lineTo(x, -4); ctx.lineTo(x - 5, 0); ctx.lineTo(x, 4); ctx.closePath(); ctx.fill();
+    }
+  } else if (shot.kind === 'splash') {
+    ctx.strokeStyle = '#efb06b'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#f9d49a'; ctx.beginPath(); ctx.moveTo(length, 0); ctx.lineTo(Math.max(0, length - 12), -5); ctx.lineTo(Math.max(0, length - 12), 5); ctx.closePath(); ctx.fill();
+  } else if (shot.kind === 'pierce') {
+    ctx.strokeStyle = '#e6bb58'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+    ctx.strokeStyle = '#fffbd5'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+  } else if (shot.kind === 'burst') {
+    ctx.strokeStyle = '#ffb578'; ctx.lineWidth = shot.empowered ? 3 : 2;
+    for (const offset of shot.empowered ? [-5, 0, 5] : [0]) {
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(length / 2, offset, length, 0); ctx.stroke();
+    }
+    if (shot.empowered) {
+      ctx.strokeStyle = '#fff0ac'; ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        ctx.beginPath(); ctx.moveTo(length + Math.cos(a) * 4, Math.sin(a) * 4); ctx.lineTo(length + Math.cos(a) * 10, Math.sin(a) * 10); ctx.stroke();
+      }
+    } else circle(length, 0, 3, '#ffe4a0');
+  } else {
+    ctx.strokeStyle = shot.kind === 'double' || shot.kind === 'spread' ? '#e5c7f1' : '#fff4bd';
+    ctx.lineWidth = shot.kind === 'heavy' ? 4 : 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+    if (shot.hit) circle(length, 0, shot.kind === 'heavy' ? 5 : 3, '#ffe699');
+  }
+  ctx.restore();
+
+  if (shot.kind === 'splash') {
+    ctx.save(); ctx.globalAlpha = Math.min(1, shot.life / 0.1);
+    circle(shot.impactX, shot.impactY, 45, '#efad5533', '#f9d49a', 2);
+    circle(shot.impactX, shot.impactY, 12, '#ffc978aa', '#fff0bd', 2);
+    ctx.restore();
+  } else if (shot.kind === 'chill') {
+    ctx.save(); ctx.globalAlpha = Math.min(1, shot.life / 0.1);
+    ctx.translate(shot.impactX, shot.impactY); ctx.strokeStyle = '#e3fbff'; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3;
+      ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 9, -Math.sin(a) * 9); ctx.lineTo(Math.cos(a) * 9, Math.sin(a) * 9); ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
 function draw() {
   drawGround(); drawHill(); drawCake();
-  for (const slice of game.slices) if (slice.state === 'dropped') drawSlice(slice.x, slice.y);
   if (game.selected) {
-    circle(game.selected.x, game.selected.y, 130 + game.selected.tier * 8, '#fffdf51a', '#fffdf5bb', 2);
+    circle(game.selected.x, game.selected.y, towerRange(game.selected), '#fffdf51a', '#fffdf5bb', 2);
   }
   if (placing && pointer) {
     circle(pointer.x, pointer.y, 130, '#fffdf51a', '#fffdf599', 2);
     drawTower({ ...pointer, angle: -0.5 }, true, game.canPlace(pointer.x, pointer.y) && game.money >= CANNON_COST);
   }
   for (const tower of game.towers) drawTower(tower);
-  for (const shot of game.shots) {
-    ctx.strokeStyle = '#fff4bd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(shot.x1, shot.y1); ctx.lineTo(shot.x2, shot.y2); ctx.stroke();
-    circle(shot.x2, shot.y2, 4, '#ffe699');
-  }
+  for (const shot of game.shots) drawShot(shot);
   for (const ant of game.ants) drawAnt(ant);
 }
 
@@ -241,8 +364,8 @@ document.addEventListener('keydown', event => {
   if (event.key === '0') ui.build.click();
   if (event.key === 'Escape') { placing = false; game.selected = null; updateUI(); }
   if (['1', '2', '3'].includes(event.key)) {
-    const path = Object.keys(PATHS)[Number(event.key) - 1];
-    if (game.upgrade(path)) updateUI();
+    const option = upgradeOptions(game.selected)[Number(event.key) - 1];
+    if (option && game.upgrade(option.id)) updateUI();
   }
 });
 updateUI();
