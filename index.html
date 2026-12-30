@@ -6,13 +6,18 @@
   <meta name="theme-color" content="#e9f1d8">
   <meta name="description" content="A cozy little defense game about ants, cannons, and a very tempting cake.">
   <title>Picnic Defense</title>
+  <script>
+    const savedTheme = localStorage.getItem('picnic-defense-theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
+  </script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="Picnic Defense home"><span class="brand-icon">✿</span><span>PICNIC <strong>DEFENSE</strong><small>A LITTLE LAWN DEFENSE GAME</small></span></a>
-      <div class="top-note"><span class="sun">☀</span> A lovely day for a picnic <span class="dot">•</span> <b>until the ants showed up.</b></div>
+      <div class="header-actions"><div class="top-note"><span class="sun">☀</span> A lovely day for a picnic <span class="dot">•</span> <b>until the ants showed up.</b></div><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     </header>
 
     <section class="intro">

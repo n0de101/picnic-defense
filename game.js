@@ -4,6 +4,17 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 const $ = selector => document.querySelector(selector);
 const ui = Object.fromEntries(['cake', 'cake-meter', 'money', 'kills', 'level', 'hint', 'build', 'selection', 'pause', 'speed', 'overlay', 'overlay-text'].map(id => [id, $(`#${id}`)]));
+const theme = $('#theme');
+theme.value = document.documentElement.dataset.theme || 'system';
+theme.addEventListener('change', () => {
+  if (theme.value === 'system') {
+    delete document.documentElement.dataset.theme;
+    localStorage.removeItem('picnic-defense-theme');
+  } else {
+    document.documentElement.dataset.theme = theme.value;
+    localStorage.setItem('picnic-defense-theme', theme.value);
+  }
+});
 let game = new Game();
 let placing = false;
 let paused = false;

@@ -13,4 +13,6 @@ Choose **Build cannon**, then click an open patch of grass. Select a cannon to u
 
 The game runs locally with any static web server; for example, `npx serve .`. It has no runtime dependencies. Run the game-logic checks with `node --test`.
 
+The theme follows your system setting by default. Use the theme selector to choose light or dark explicitly; your choice is saved in your browser.
+
 The game is deployed to GitHub Pages by the workflow in `.github/workflows/pages.yml`.
