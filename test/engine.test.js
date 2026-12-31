@@ -292,6 +292,24 @@ test('poison expires or defeats a carrier only once', () => {
   assert.equal(surviving.poison, 0);
 });
 
+test('the anthill holds back new ants at a cap that grows with level', () => {
+  const game = new Game(() => 0.5);
+  const fill = () => {
+    for (let i = 0; i < 50; i++) {
+      game.spawnTimer = 0;
+      game.update(0.001);
+    }
+  };
+  fill();
+  assert.equal(game.ants.length, 12);
+  game.elapsed = 35;
+  fill();
+  assert.equal(game.ants.length, 14);
+  game.elapsed = 1000;
+  fill();
+  assert.equal(game.ants.length, 30);
+});
+
 test('a lone cannon or basic spam falls behind while an upgraded defense holds the early waves', () => {
   const random = () => {
     let seed = 1;
@@ -309,7 +327,7 @@ test('a lone cannon or basic spam falls behind while an upgraded defense holds t
   const defense = new Game(random());
   const paths = ['heavy', 'quick', 'double'];
   const specializations = { heavy: 'splash', quick: 'burst', double: 'poison' };
-  for (let i = 0; i < 7200; i++) {
+  for (let i = 0; i < 12000; i++) {
     solo.update(0.05);
     spam.update(0.05);
     if (i < 4800) defense.update(0.05);
@@ -327,7 +345,7 @@ test('a lone cannon or basic spam falls behind while an upgraded defense holds t
       defense.upgrade(next.tier === 2 ? specializations[path] : path);
     }
   }
-  assert.ok(solo.remaining < 8, 'a single cannon should lose slices within six minutes');
-  assert.equal(spam.over, true, 'basic cannons alone should be overrun within six minutes');
+  assert.ok(solo.remaining < 8, 'a single cannon should lose slices within ten minutes');
+  assert.equal(spam.over, true, 'basic cannons alone should be overrun within ten minutes');
   assert.equal(defense.remaining, 8, 'an upgraded defense should hold for four minutes');
 });

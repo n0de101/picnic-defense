@@ -92,6 +92,7 @@ export class Game {
   get level() { return 1 + Math.floor(this.elapsed / 35); }
   get remaining() { return this.slices.filter(slice => slice.state !== 'lost').length; }
   get price() { return cannonPrice(this.towers.length); }
+  get maxAnts() { return Math.min(10 + this.level * 2, 30); }
 
   canPlace(x, y) {
     return x >= 28 && x <= WIDTH - 28 && y >= 28 && y <= HEIGHT - 28 &&
@@ -131,7 +132,7 @@ export class Game {
 
   spawn() {
     const level = this.level;
-    const health = 5 + (level - 1) * 3.5 + (level - 1) ** 2 * 0.15;
+    const health = 5 + (level - 1) * 3.5 + (level - 1) ** 2 * 0.4;
     this.ants.push({
       x: HILL.x, y: HILL.y, health, maxHealth: health, speed: 43 + Math.min(level * 1.2, 20),
       slice: null, wobble: this.random() * Math.PI * 2, offset: (this.random() - 0.5) * 115,
@@ -155,7 +156,7 @@ export class Game {
     this.elapsed += dt;
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      this.spawn();
+      if (this.ants.length < this.maxAnts) this.spawn();
       this.spawnTimer = Math.max(0.55, 1.2 - this.level * 0.03);
     }
 
