@@ -73,6 +73,39 @@ export function doubleBarrels(tower) {
   });
 }
 
+// The first living ant a shot from this barrel would reach.
+function firstHit(barrel, ants, reach) {
+  const dx = Math.cos(barrel.angle), dy = Math.sin(barrel.angle);
+  let hit = null, hitDistance = reach;
+  for (const ant of ants) {
+    if (ant.remove) continue;
+    const x = ant.x - barrel.x, y = ant.y - barrel.y;
+    const along = x * dx + y * dy, across = x * dy - y * dx;
+    if (along < -12 || Math.abs(across) > 12) continue;
+    const halfChord = Math.sqrt(144 - across * across);
+    if (along + halfChord < 0) continue;
+    const entry = Math.max(0, along - halfChord);
+    if (entry <= hitDistance) { hit = ant; hitDistance = entry; }
+  }
+  return { hit, hitDistance };
+}
+
+// The fan angle that would poison the most clean ants, or null if it can't reach any.
+function poisonAim(tower, ants) {
+  let best = null, bestCount = 0;
+  for (const target of ants) {
+    const direct = Math.atan2(target.y - tower.y, target.x - tower.x);
+    // Half a barrel gap either way lines a barrel up with a distant ant.
+    for (const angle of [direct, direct + 0.08, direct - 0.08]) {
+      const clean = new Set(doubleBarrels({ ...tower, angle })
+        .map(barrel => firstHit(barrel, ants, towerRange(tower) - 28).hit)
+        .filter(ant => ant && !ant.poison));
+      if (clean.size > bestCount) { best = { target, angle }; bestCount = clean.size; }
+    }
+  }
+  return best;
+}
+
 export class Game {
   constructor(random = Math.random) {
     this.random = random;
@@ -208,17 +241,22 @@ export class Game {
 
     for (const tower of this.towers) {
       tower.cooldown -= dt;
+      // Effect cannons hold their aim between shots so the barrel stays on the shot just fired.
+      const applies = tower.specialization === 'chill' || tower.specialization === 'poison';
+      if (applies && tower.cooldown > 0) continue;
       const range = towerRange(tower);
       const candidates = this.ants.filter(ant => !ant.remove && distance(tower, ant) <= range);
       candidates.sort((a, b) => distance(tower, a) - distance(tower, b));
-      const target = candidates.includes(this.target) ? this.target : tower.specialization === 'splash'
+      const manual = candidates.includes(this.target) ? this.target : null;
+      const aim = !manual && tower.specialization === 'poison' ? poisonAim(tower, candidates) : null;
+      const target = manual ?? aim?.target ?? (tower.specialization === 'splash'
         ? candidates.reduce((best, ant) => {
           const neighbors = this.ants.filter(other => !other.remove && distance(ant, other) <= 45).length;
           return !best || neighbors > best.neighbors ? { ant, neighbors } : best;
         }, null)?.ant
-        : candidates[0];
+        : (tower.specialization === 'chill' && candidates.find(ant => !ant.slow)) || candidates[0]);
       if (!target) continue;
-      tower.angle = Math.atan2(target.y - tower.y, target.x - tower.x);
+      tower.angle = aim?.angle ?? Math.atan2(target.y - tower.y, target.x - tower.x);
       if (tower.cooldown <= 0) {
         const damage = tower.path === 'heavy' ? 1 + tower.tier * 1.3 : tower.path === 'double' ? 0.7 : 1;
         tower.shotsFired++;
@@ -226,17 +264,7 @@ export class Game {
         if (tower.path === 'double') {
           for (const barrel of doubleBarrels(tower)) {
             const dx = Math.cos(barrel.angle), dy = Math.sin(barrel.angle);
-            let hit = null, hitDistance = range - 28;
-            for (const ant of candidates) {
-              if (ant.remove) continue;
-              const x = ant.x - barrel.x, y = ant.y - barrel.y;
-              const along = x * dx + y * dy, across = x * dy - y * dx;
-              if (along < -12 || Math.abs(across) > 12) continue;
-              const halfChord = Math.sqrt(144 - across * across);
-              if (along + halfChord < 0) continue;
-              const entry = Math.max(0, along - halfChord);
-              if (entry <= hitDistance) { hit = ant; hitDistance = entry; }
-            }
+            const { hit, hitDistance } = firstHit(barrel, candidates, range - 28);
             if (hit) {
               this.damage(hit, damage);
               if (!hit.remove && tower.specialization === 'poison') hit.poison = 3;

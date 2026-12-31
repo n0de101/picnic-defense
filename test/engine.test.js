@@ -310,6 +310,34 @@ test('the anthill holds back new ants at a cap that grows with level', () => {
   assert.equal(game.ants.length, 30);
 });
 
+test('freeze cannons slow every ant in range before repeating a target', () => {
+  const game = setupTower('heavy', 'chill');
+  const ants = [addAnt(game, 340, 300), addAnt(game, 300, 360), addAnt(game, 220, 300)];
+  for (let shot = 1; shot <= 3; shot++) {
+    game.selected.cooldown = 0;
+    game.update(0.01);
+    assert.equal(ants.filter(ant => ant.slow > 0).length, shot);
+  }
+  const angle = game.selected.angle;
+  game.update(0.01);
+  assert.equal(game.selected.angle, angle, 'aim holds on the last shot while reloading');
+  game.selected.cooldown = 0;
+  game.update(0.01);
+  assert.ok(ants[0].health < ants[1].health, 'then returns to the nearest ant');
+});
+
+test('poison cannons turn to clean ants, including ones off their first line of fire', () => {
+  const game = setupTower('double', 'poison');
+  const near = addAnt(game, 340, 300);
+  const hidden = addAnt(game, 380, 300);
+  const far = addAnt(game, 300, 440);
+  near.poison = 3;
+  game.update(0.01);
+  assert.ok(far.poison > 0, 'a distant ant is reached even with an even number of barrels');
+  assert.equal(hidden.poison, 0);
+  assert.equal(near.health, 99.99);
+});
+
 test('a lone cannon or basic spam falls behind while an upgraded defense holds the early waves', () => {
   const random = () => {
     let seed = 1;
