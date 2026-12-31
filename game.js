@@ -1,4 +1,4 @@
-import { Game, WIDTH, HEIGHT, HILL, CAKE, CANNON_COST, PATHS, towerRange, upgradeOptions, muzzleDistance, doubleBarrels } from './engine.js';
+import { Game, WIDTH, HEIGHT, HILL, CAKE, PATHS, towerRange, upgradeOptions, muzzleDistance, doubleBarrels } from './engine.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -37,9 +37,10 @@ function reset() {
 
 function updateUI() {
   const tower = game.selected;
-  const snapshot = JSON.stringify([game.money, game.kills, game.level, game.remaining, placing, paused, speed, tower && [tower.x, tower.y, tower.path, tower.tier, tower.specialization, tower.invested]]);
+  const snapshot = JSON.stringify([game.money, game.price, game.kills, game.level, game.remaining, placing, paused, speed, tower && [tower.x, tower.y, tower.path, tower.tier, tower.specialization, tower.invested]]);
   if (snapshot === uiSnapshot) return;
   uiSnapshot = snapshot;
+  ui.build.querySelector('.price').textContent = `● ${game.price}`;
   ui.cake.innerHTML = `${game.remaining} <small>/ 8</small>`;
   ui.money.textContent = game.money;
   ui.kills.textContent = game.kills;
@@ -299,7 +300,7 @@ function draw() {
   }
   if (placing && pointer) {
     circle(pointer.x, pointer.y, 130, '#fffdf51a', '#fffdf599', 2);
-    drawTower({ ...pointer, angle: -0.5 }, true, game.canPlace(pointer.x, pointer.y) && game.money >= CANNON_COST);
+    drawTower({ ...pointer, angle: -0.5 }, true, game.canPlace(pointer.x, pointer.y) && game.money >= game.price);
   }
   for (const tower of game.towers) drawTower(tower);
   for (const shot of game.shots) drawShot(shot);
@@ -331,7 +332,7 @@ canvas.addEventListener('pointerdown', event => {
   const point = position(event);
   if (placing) {
     if (game.build(point.x, point.y)) placing = false;
-    else ui.hint.textContent = game.money < CANNON_COST ? 'Not enough coins yet. Stop ants to earn more!' : 'Find an open patch of grass away from the cake and ant hill.';
+    else ui.hint.textContent = game.money < game.price ? 'Not enough coins yet. Stop ants to earn more!' : 'Find an open patch of grass away from the cake and ant hill.';
   } else {
     const ant = [...game.ants].reverse().find(item => Math.hypot(item.x - point.x, item.y - point.y) < 20);
     const tower = [...game.towers].reverse().find(item => Math.hypot(item.x - point.x, item.y - point.y) < 24);

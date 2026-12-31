@@ -6,6 +6,8 @@ An original, browser-based picnic defense game inspired by classic Flash-era ant
 
 Choose **Build cannon**, then click an open patch of grass. Select a cannon to upgrade or sell it. Click an ant to prioritize it. Slices return to the cake when their carrier is stopped; ants without a slice circle the cake if all remaining slices are being carried.
 
+You start with 200 coins and earn 4 for each ant stopped. The first cannon costs 30, and every cannon on the field makes the next one about 1.5× dearer (30, 45, 70, 100, 150, …), so upgrading is often better value than building. Selling returns 70% of what you invested and lowers the next price. Ants toughen faster the longer the picnic lasts.
+
 Cannons start on the Heavy, Quick, or Double path, identifiable by their broad, slim, or paired barrels. Double cannons fire a fixed fan of shots around their aim; each shot stops at the first ant it hits. After two upgrades, choose one final specialization: Heavy adds a cluster blast or a slowing hit; Quick gains piercing shots or periodic bursts; Double fires a wider fan or poisons ants hit by its shots. Each specialization has its own cannon detail. Slowed ants have blue rings; poisoned ants have purple dots. Status effects refresh rather than stack.
 
 Specialized attacks have distinct effects: poison droplets, ice shards, an explosive burst, a bright piercing beam, and firecracker streaks. These are visual cues; attacks still hit instantly.

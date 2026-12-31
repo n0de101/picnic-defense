@@ -24,14 +24,31 @@ test('placement, path upgrades, and selling preserve the economy', () => {
   const game = new Game(() => 0.5);
   assert.equal(game.build(HILL.x, HILL.y), false);
   assert.equal(game.build(300, 300), true);
-  assert.equal(game.money, 270);
+  assert.equal(game.money, 170);
   assert.equal(game.build(310, 300), false);
   assert.equal(game.upgrade('heavy'), true);
   assert.equal(game.upgrade('quick'), false);
-  assert.equal(game.money, 210);
+  assert.equal(game.money, 110);
   assert.equal(game.sell(), true);
-  assert.equal(game.money, 273);
+  assert.equal(game.money, 173);
   assert.equal(game.towers.length, 0);
+});
+
+test('each cannon on the field raises the next price, and selling lowers it again', () => {
+  const game = new Game(() => 0.5);
+  game.money = 145;
+  for (const [x, price] of [[250, 30], [350, 45], [450, 70]]) {
+    assert.equal(game.price, price);
+    assert.equal(game.build(x, 300), true);
+    assert.equal(game.selected.invested, price);
+  }
+  assert.equal(game.money, 0);
+  assert.equal(game.price, 100);
+  game.money = 99;
+  assert.equal(game.build(550, 300), false);
+  assert.equal(game.sell(), true);
+  assert.equal(game.price, 70);
+  assert.equal(game.money, 148);
 });
 
 test('a defeated carrier returns its slice to the cake for another ant to take', () => {
@@ -275,38 +292,42 @@ test('poison expires or defeats a carrier only once', () => {
   assert.equal(surviving.poison, 0);
 });
 
-test('one specialized cannon falls behind while an expanding defense can protect the cake', () => {
+test('a lone cannon or basic spam falls behind while an upgraded defense holds the early waves', () => {
   const random = () => {
     let seed = 1;
     return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   };
+  const positions = [[300, 200], [480, 300], [660, 400], [400, 230], [570, 350], [230, 170], [700, 430], [380, 320], [590, 270]];
   const solo = new Game(random());
+  solo.money = 1000;
   solo.build(460, 300);
   solo.upgrade('double');
   solo.upgrade('double');
   solo.upgrade('poison');
 
+  const spam = new Game(random());
   const defense = new Game(random());
-  for (const [x, y, path] of [[300, 200, 'heavy'], [480, 300, 'quick'], [660, 400, 'double']]) {
-    assert.equal(defense.build(x, y), true);
-    assert.equal(defense.upgrade(path), true);
-  }
-  const positions = [[400, 230], [570, 350], [230, 170], [700, 430], [380, 320], [590, 270]];
+  const paths = ['heavy', 'quick', 'double'];
   const specializations = { heavy: 'splash', quick: 'burst', double: 'poison' };
-  for (let i = 0; i < 4800; i++) {
+  for (let i = 0; i < 7200; i++) {
     solo.update(0.05);
-    defense.update(0.05);
-    if (i % 200 !== 0) continue;
-    for (const tower of defense.towers) {
-      defense.selected = tower;
-      if (tower.tier === 1) defense.upgrade(tower.path);
-      else if (tower.tier === 2) defense.upgrade(specializations[tower.path]);
-    }
-    if (defense.towers.length < 9 && defense.money >= 100) {
-      const count = defense.towers.length;
-      if (defense.build(...positions[count - 3])) defense.upgrade(['heavy', 'quick', 'double'][count % 3]);
+    spam.update(0.05);
+    if (i < 4800) defense.update(0.05);
+    if (i % 20 !== 0) continue;
+    const spot = positions[spam.towers.length];
+    if (spot) spam.build(...spot);
+    if (i >= 4800) continue;
+    // Keep at most as many cannons as the upgrades can support, then improve them.
+    const next = [...defense.towers].sort((a, b) => a.tier - b.tier)[0];
+    if (defense.towers.length < 3 || next.tier === 3) {
+      defense.build(...positions[defense.towers.length]);
+    } else {
+      defense.selected = next;
+      const path = next.path ?? paths[defense.towers.indexOf(next) % 3];
+      defense.upgrade(next.tier === 2 ? specializations[path] : path);
     }
   }
-  assert.ok(solo.remaining < 8, 'a single cannon should lose slices within four minutes');
-  assert.equal(defense.remaining, 8, 'a defense that reinvests should still be viable');
+  assert.ok(solo.remaining < 8, 'a single cannon should lose slices within six minutes');
+  assert.equal(spam.over, true, 'basic cannons alone should be overrun within six minutes');
+  assert.equal(defense.remaining, 8, 'an upgraded defense should hold for four minutes');
 });

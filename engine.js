@@ -3,6 +3,8 @@ export const HEIGHT = 600;
 export const HILL = { x: 100, y: 108 };
 export const CAKE = { x: 820, y: 482 };
 export const CANNON_COST = 30;
+// Each cannon on the field makes the next one about 1.5x dearer, rounded to 5 coins.
+export const cannonPrice = count => Math.round(CANNON_COST * 1.5 ** count / 5) * 5;
 export const PATHS = {
   heavy: {
     name: 'Heavy', description: 'Powerful single-target shots', costs: [60, 100, 160],
@@ -74,7 +76,7 @@ export function doubleBarrels(tower) {
 export class Game {
   constructor(random = Math.random) {
     this.random = random;
-    this.money = 300;
+    this.money = 200;
     this.kills = 0;
     this.elapsed = 0;
     this.spawnTimer = 1;
@@ -89,6 +91,7 @@ export class Game {
 
   get level() { return 1 + Math.floor(this.elapsed / 35); }
   get remaining() { return this.slices.filter(slice => slice.state !== 'lost').length; }
+  get price() { return cannonPrice(this.towers.length); }
 
   canPlace(x, y) {
     return x >= 28 && x <= WIDTH - 28 && y >= 28 && y <= HEIGHT - 28 &&
@@ -97,9 +100,10 @@ export class Game {
   }
 
   build(x, y) {
-    if (this.over || this.money < CANNON_COST || !this.canPlace(x, y)) return false;
-    this.money -= CANNON_COST;
-    const tower = { x, y, path: null, tier: 0, specialization: null, cooldown: 0, angle: -0.5, invested: CANNON_COST, shotsFired: 0 };
+    const price = this.price;
+    if (this.over || this.money < price || !this.canPlace(x, y)) return false;
+    this.money -= price;
+    const tower = { x, y, path: null, tier: 0, specialization: null, cooldown: 0, angle: -0.5, invested: price, shotsFired: 0 };
     this.towers.push(tower);
     this.selected = tower;
     return true;
@@ -127,7 +131,7 @@ export class Game {
 
   spawn() {
     const level = this.level;
-    const health = 5 + (level - 1) * 3.5;
+    const health = 5 + (level - 1) * 3.5 + (level - 1) ** 2 * 0.15;
     this.ants.push({
       x: HILL.x, y: HILL.y, health, maxHealth: health, speed: 43 + Math.min(level * 1.2, 20),
       slice: null, wobble: this.random() * Math.PI * 2, offset: (this.random() - 0.5) * 115,
@@ -141,7 +145,7 @@ export class Game {
     if (ant.health > 0) return;
     ant.remove = true;
     if (ant.slice) { ant.slice.state = 'cake'; ant.slice.x = CAKE.x; ant.slice.y = CAKE.y; ant.slice = null; }
-    this.money += 5 + Math.floor((this.level - 1) / 3);
+    this.money += 4;
     this.kills++;
     if (this.target === ant) this.target = null;
   }
